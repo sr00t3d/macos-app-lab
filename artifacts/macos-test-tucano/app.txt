@@ -1,0 +1,4 @@
+app_in_dmg=/tmp/dmgmount/Tucano.app
+app_basename=Tucano.app
+370M	/Applications/Tucano.app
+version=0.7.1

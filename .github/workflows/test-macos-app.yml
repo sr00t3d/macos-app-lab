@@ -84,6 +84,9 @@ jobs:
           end=$(date +%s)
           echo "launch_wait_seconds=$((end-start))" | tee out/launch.txt
           screencapture -x "out/${APP_NAME}-01-first-launch.png" || true
+          # Safe onboarding navigation only: click the primary button area
+          # (Get started / Começar) without typing credentials or logging in.
+          osascript -e 'tell application "System Events" to click at {558, 512}' 2>&1 | tee out/click.txt || true
           sleep 8
           screencapture -x "out/${APP_NAME}-02-onboarding.png" || true
           {

@@ -1,0 +1,7 @@
+date_utc=2026-12-18T07:59:20Z
+ProductName:		macOS
+ProductVersion:		26.7.3
+BuildVersion:		25G342
+arm64
+Apple M1 (Virtual)
+ram_gb=7.0

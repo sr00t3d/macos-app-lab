@@ -1,0 +1,39 @@
+== codesign -dv ==
+Executable=/Applications/Tucano.app/Contents/MacOS/Tucano
+Identifier=dev.tucano.app
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=442 flags=0x10000(runtime) hashes=3+7 location=embedded
+VersionPlatform=1
+VersionMin=851968
+VersionSDK=1705216
+Hash type=sha256 size=32
+CandidateCDHash sha256=c013efebfa5aaf81349bf605d706f5e7a206aa08
+CandidateCDHashFull sha256=c013efebfa5aaf81349bf605d706f5e7a206aa0855c5cf04306b4d01bd10a466
+Hash choices=sha256
+CMSDigest=c013efebfa5aaf81349bf605d706f5e7a206aa0855c5cf04306b4d01bd10a466
+CMSDigestType=2
+Executable Segment base=0
+Executable Segment limit=16384
+Executable Segment flags=0x1
+Page size=16384
+CDHash=c013efebfa5aaf81349bf605d706f5e7a206aa08
+Signature size=9052
+Authority=Developer ID Application: Eduardo da Silva (9N9CL6P6RG)
+Authority=Developer ID Certification Authority
+Authority=Apple Root CA
+Timestamp=Dec 17, 2026 at 12:02:29 PM
+Notarization Ticket=stapled
+Info.plist entries=34
+TeamIdentifier=9N9CL6P6RG
+Runtime Version=26.5.0
+Sealed Resources version=2 rules=13 files=20
+Internal requirements count=1 size=176
+== codesign --verify ==
+verify=ok
+== spctl assess ==
+/Applications/Tucano.app: accepted
+source=Notarized Developer ID
+origin=Developer ID Application: Eduardo da Silva (9N9CL6P6RG)
+== stapler validate ==
+Processing: /Applications/Tucano.app
+The validate action worked!
