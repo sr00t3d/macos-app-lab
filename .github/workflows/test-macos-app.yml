@@ -1,0 +1,106 @@
+name: Test macOS app
+
+on:
+  workflow_dispatch:
+    inputs:
+      installer_url:
+        description: "Direct URL of the official .dmg installer"
+        required: true
+        type: string
+      app_name:
+        description: "App name used in screenshot and log names"
+        required: true
+        type: string
+        default: "app"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Environment
+        run: |
+          mkdir -p out
+          {
+            echo "date_utc=$(date -u +%FT%TZ)"
+            sw_vers
+            uname -m
+            sysctl -n machdep.cpu.brand_string || true
+            sysctl -n hw.memsize | awk '{printf "ram_gb=%.1f\n", $1/1073741824}'
+          } | tee out/environment.txt
+
+      - name: Download installer
+        env:
+          INSTALLER_URL: ${{ inputs.installer_url }}
+        run: |
+          start=$(date +%s)
+          curl -fL --retry 3 -o installer.dmg "$INSTALLER_URL"
+          end=$(date +%s)
+          {
+            echo "download_seconds=$((end-start))"
+            ls -lh installer.dmg
+            shasum -a 256 installer.dmg
+          } | tee out/download.txt
+
+      - name: Mount and install
+        run: |
+          hdiutil attach installer.dmg -nobrowse -mountpoint /tmp/dmgmount | tee out/hdiutil.txt
+          ls -la /tmp/dmgmount | tee out/dmg-contents.txt
+          APP_PATH=$(find /tmp/dmgmount -maxdepth 2 -name "*.app" | head -1)
+          echo "app_in_dmg=$APP_PATH" | tee out/app.txt
+          if [ -z "$APP_PATH" ]; then echo "No .app found in dmg" >&2; exit 1; fi
+          APP_BASENAME=$(basename "$APP_PATH")
+          echo "app_basename=$APP_BASENAME" >> out/app.txt
+          cp -R "$APP_PATH" "/Applications/$APP_BASENAME"
+          hdiutil detach /tmp/dmgmount || true
+          du -sh "/Applications/$APP_BASENAME" | tee -a out/app.txt
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "/Applications/$APP_BASENAME/Contents/Info.plist" 2>/dev/null | sed 's/^/version=/' | tee -a out/app.txt || true
+          echo "APP_BASENAME=$APP_BASENAME" >> "$GITHUB_ENV"
+
+      - name: Signature and notarization
+        run: |
+          {
+            echo "== codesign -dv =="
+            codesign -dv --verbose=4 "/Applications/$APP_BASENAME" 2>&1 || true
+            echo "== codesign --verify =="
+            codesign --verify --deep --strict "/Applications/$APP_BASENAME" 2>&1 && echo "verify=ok" || echo "verify=failed"
+            echo "== spctl assess =="
+            spctl -a -vv "/Applications/$APP_BASENAME" 2>&1 || true
+            echo "== stapler validate =="
+            xcrun stapler validate "/Applications/$APP_BASENAME" 2>&1 || true
+          } | tee out/signature.txt
+
+      - name: First launch and screenshots
+        env:
+          APP_NAME: ${{ inputs.app_name }}
+        run: |
+          screencapture -x "out/${APP_NAME}-00-desktop.png" || true
+          start=$(date +%s)
+          open "/Applications/$APP_BASENAME" || true
+          sleep 10
+          end=$(date +%s)
+          echo "launch_wait_seconds=$((end-start))" | tee out/launch.txt
+          screencapture -x "out/${APP_NAME}-01-first-launch.png" || true
+          sleep 8
+          screencapture -x "out/${APP_NAME}-02-onboarding.png" || true
+          {
+            echo "== processes =="
+            ps aux | grep -i -F "${APP_BASENAME%.app}" | grep -v grep || true
+            echo "== memory (RSS KB by process) =="
+            ps -axo rss,comm | grep -i -F "${APP_BASENAME%.app}" || true
+          } | tee out/processes.txt
+          osascript -e 'tell application "System Events" to get name of every process whose background only is false' 2>&1 | tee out/frontmost.txt || true
+          sleep 5
+          screencapture -x "out/${APP_NAME}-03-after-wait.png" || true
+          ls -lh out/
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-test-${{ inputs.app_name }}
+          path: out/
+          retention-days: 30
